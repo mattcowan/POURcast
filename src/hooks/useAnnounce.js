@@ -1,5 +1,8 @@
-import { useCallback, useContext } from 'react';
-import { AnnounceContext } from '../components/common/LiveRegion';
+import { createContext, useCallback, useContext } from 'react';
+
+// Provided by LiveRegion. It lives here, not in LiveRegion.jsx, so that file
+// exports only a component and keeps Vite fast refresh.
+export const AnnounceContext = createContext(null);
 
 export function useAnnounce() {
   const announce = useContext(AnnounceContext);

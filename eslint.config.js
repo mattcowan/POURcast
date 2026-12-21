@@ -6,8 +6,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   // Build output and everything the QA harness writes (Playwright reports
-  // bundle their own minified JS; .gitignore does not apply to ESLint).
-  globalIgnores(['dist', 'playwright-report', 'playwright-report-sr', 'test-results', 'tests/e2e/qa-output', 'tests/e2e-sr/logs']),
+  // bundle their own minified JS; .gitignore does not apply to ESLint), plus
+  // _archive/, an old reference copy of the app that is not built or run.
+  globalIgnores(['dist', 'playwright-report', 'playwright-report-sr', 'test-results', 'tests/e2e/qa-output', 'tests/e2e-sr/logs', '_archive']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -25,7 +26,10 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Core no-unused-vars does not see JSX use, so capitalized names
+      // (components such as a destructured `Icon`) are exempt as variables
+      // and as parameters.
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z_]' }],
     },
   },
 ])

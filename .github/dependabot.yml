@@ -1,0 +1,10 @@
+# Version updates for the GitHub Actions in .github/workflows/. The actions
+# are pinned to commit SHAs, so Dependabot opens a PR that moves the SHA and
+# the version comment together. npm security updates are on in the
+# repository settings; there is no npm version-update entry here on purpose.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

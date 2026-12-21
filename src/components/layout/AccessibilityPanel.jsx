@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Settings, RotateCcw, Sun, Moon, Eye, EyeOff } from 'lucide-react';
-import { useAccessibility } from '../../hooks/useAccessibility.jsx';
+import { useAccessibility } from '../../hooks/useAccessibility';
 import { usePopover } from '../../hooks/usePopover';
 
 const THEMES = [
