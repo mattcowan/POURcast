@@ -101,6 +101,11 @@ export function usePracticeTest(allDomains, domainsByCourse, activeCourseId, onC
    * storage, so `claimed` is settled when the call returns. (Two tabs that
    * finish within the same few milliseconds can still both claim: browsers
    * give localStorage no cross-tab lock.)
+   *
+   * The claim clears the session before grading. If grading throws, or the
+   * history write fails (storage full), the session is gone and no attempt is
+   * recorded. That is the cost of recording each attempt only once; the old
+   * order cleared the session last and could record it twice.
    */
   const finalizeAttempt = useCallback((session, { auto = false } = {}) => {
     let claimed = false;
