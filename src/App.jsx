@@ -18,12 +18,15 @@ import { wasDomain2 } from './data/questions/was-domain2';
 import { wasDomain3 } from './data/questions/was-domain3';
 import { getQuestionsByIds } from './utils/getQuestionsByIds';
 import { getLocalDateString, getYesterdayDateString } from './utils/localDate';
+import { markChunkLoadError } from './utils/chunkLoad';
 
-const KnowledgeHome = lazy(() => import('./components/knowledge/KnowledgeHome'));
-const TopicPage = lazy(() => import('./components/knowledge/TopicPage'));
-const FlaggedQuestionsPage = lazy(() => import('./components/flagged/FlaggedQuestionsPage'));
-const ActivityPage = lazy(() => import('./components/activity/ActivityPage'));
-const PracticeLayout = lazy(() => import('./components/practice/PracticeLayout'));
+// A chunk that fails to load is marked, so RouteErrorBoundary shows "could not
+// load" with Reload, not the damaged-data screen with Reset.
+const KnowledgeHome = lazy(() => markChunkLoadError(import('./components/knowledge/KnowledgeHome')));
+const TopicPage = lazy(() => markChunkLoadError(import('./components/knowledge/TopicPage')));
+const FlaggedQuestionsPage = lazy(() => markChunkLoadError(import('./components/flagged/FlaggedQuestionsPage')));
+const ActivityPage = lazy(() => markChunkLoadError(import('./components/activity/ActivityPage')));
+const PracticeLayout = lazy(() => markChunkLoadError(import('./components/practice/PracticeLayout')));
 
 const CPACC_DOMAINS = [domain1, domain2, domain3];
 const WAS_DOMAINS = [wasDomain1, wasDomain2, wasDomain3];

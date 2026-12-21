@@ -25,6 +25,272 @@ function isObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
+// --- shape checks ------------------------------------------------------------
+//
+// A backup can be edited by hand or come from another app version, so every
+// imported value is checked against the shape the pages that read it expect.
+// Each `sanitize*` function returns a copy that keeps only the entries that fit
+// (unknown extra fields stay, so a newer file still round-trips), or undefined
+// when the value as a whole is unusable. The same checks run on the device's
+// own value before the merge, so a merge strategy never sees a shape it cannot
+// handle and cannot throw halfway through.
+
+const isFiniteNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isInt = (v) => Number.isInteger(v);
+const isNonNegInt = (v) => Number.isInteger(v) && v >= 0;
+const isNonEmptyString = (v) => typeof v === 'string' && v.length > 0;
+const isLocalDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+// Question ids are positive integers; object keys hold them as strings.
+const isQuestionIdKey = (k) => /^[1-9]\d*$/.test(k);
+
+/** Keep the array items that pass `keep`; undefined when `v` is not an array. */
+function filterArray(v, keep) {
+  return Array.isArray(v) ? v.filter(keep) : undefined;
+}
+
+// JSON.parse makes "__proto__" an own key; assigning it to a plain object
+// would set the copy's prototype instead of adding an entry, so drop it.
+const isSafeKey = (k) => k !== '__proto__';
+
+/** Keep the `{ key: value }` pairs that pass `keep`; undefined when not an object. */
+function filterMap(v, keep) {
+  if (!isObject(v)) return undefined;
+  const out = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (isSafeKey(k) && keep(val, k)) out[k] = val;
+  }
+  return out;
+}
+
+/** Map each value through `fix` and drop the ones it returns undefined for. */
+function fixMap(v, fix) {
+  if (!isObject(v)) return undefined;
+  const out = {};
+  for (const [k, val] of Object.entries(v)) {
+    const fixed = isSafeKey(k) ? fix(val, k) : undefined;
+    if (fixed !== undefined) out[k] = fixed;
+  }
+  return out;
+}
+
+/** Remove `field` from `obj` unless it is absent or passes `ok`. */
+function dropFieldUnless(obj, field, ok) {
+  if (field in obj && !ok(obj[field])) delete obj[field];
+}
+
+/** One recentLessons entry, as App.jsx writes it: { domainId, courseId, percentage, date }. */
+function isValidLesson(l) {
+  return (
+    isObject(l) &&
+    isNonEmptyString(l.domainId) &&
+    (l.courseId === undefined || isNonEmptyString(l.courseId)) &&
+    isFiniteNum(l.percentage) &&
+    isLocalDate(l.date)
+  );
+}
+
+function sanitizeStats(v) {
+  if (!isObject(v)) return undefined;
+  const out = { ...v };
+  dropFieldUnless(out, 'version', isFiniteNum);
+  dropFieldUnless(out, 'xp', isFiniteNum);
+  dropFieldUnless(out, 'streak', isFiniteNum);
+  dropFieldUnless(out, 'lastStudyDate', (d) => d === null || isLocalDate(d));
+  if ('completedDomains' in out) {
+    out.completedDomains = filterMap(out.completedDomains, isFiniteNum) || {};
+  }
+  if ('domainStats' in out) {
+    out.domainStats =
+      fixMap(out.domainStats, (stat) => {
+        if (!isObject(stat)) return undefined;
+        const history = filterArray(stat.history, isFiniteNum);
+        return history ? { ...stat, history } : { ...stat, history: [] };
+      }) || {};
+  }
+  if ('recentLessons' in out) {
+    out.recentLessons = filterArray(out.recentLessons, isValidLesson) || [];
+  }
+  return out;
+}
+
+/** { course: { questionId: note } } where a note is a string or null. */
+function sanitizeFlagged(v) {
+  return fixMap(v, (entries) =>
+    filterMap(entries, (note, qid) => isQuestionIdKey(qid) && (note === null || typeof note === 'string'))
+  );
+}
+
+/** { course: [questionId, ...] } */
+function sanitizeMissed(v) {
+  return fixMap(v, (ids) => {
+    const kept = filterArray(ids, (id) => isInt(id) && id > 0);
+    return kept ? [...new Set(kept)] : undefined;
+  });
+}
+
+/** { slug: true } — only exactly-true flags mean anything. */
+function sanitizeSlugFlags(v) {
+  return filterMap(v, (flag) => flag === true);
+}
+
+/** One serialized exam entry: { qid, domainId, optionOrder: [index, ...] }. */
+function isValidEntry(e) {
+  return (
+    isObject(e) &&
+    isInt(e.qid) && e.qid > 0 &&
+    isNonEmptyString(e.domainId) &&
+    Array.isArray(e.optionOrder) &&
+    e.optionOrder.every(isNonNegInt)
+  );
+}
+
+const sanitizeAnswers = (v) =>
+  filterMap(v, (choice, qid) => isQuestionIdKey(qid) && isNonNegInt(choice));
+const sanitizeFlaggedIds = (v) => filterArray(v, (id) => isInt(id) && id > 0);
+const sanitizeEliminated = (v) =>
+  fixMap(v, (indices, qid) => (isQuestionIdKey(qid) ? filterArray(indices, isNonNegInt) : undefined));
+
+/**
+ * Review detail of a practice attempt (PracticeResults reads it). The entries
+ * define the question numbering, so one bad entry voids the whole detail; the
+ * answer, flag and elimination maps only lose their bad items.
+ */
+function sanitizeDetail(d) {
+  if (!isObject(d) || !Array.isArray(d.entries) || !d.entries.every(isValidEntry)) return undefined;
+  return {
+    ...d,
+    answers: sanitizeAnswers(d.answers) || {},
+    flagged: sanitizeFlaggedIds(d.flagged) || [],
+    eliminated: sanitizeEliminated(d.eliminated) || {},
+  };
+}
+
+/** One practice attempt (ScoreHistory and PracticeResults render it). */
+function sanitizeAttempt(a) {
+  if (
+    !isObject(a) ||
+    !isNonEmptyString(a.id) ||
+    !isNonEmptyString(a.courseId) ||
+    typeof a.date !== 'string' ||
+    !isFiniteNum(a.score) ||
+    !isFiniteNum(a.total) ||
+    !isFiniteNum(a.percentage)
+  ) {
+    return undefined;
+  }
+  const out = { ...a };
+  out.perDomain =
+    filterMap(a.perDomain, (d) => isObject(d) && isFiniteNum(d.correct) && isFiniteNum(d.total)) || {};
+  dropFieldUnless(out, 'durationUsedSec', isFiniteNum);
+  for (const flag of ['passed', 'completed', 'autoSubmitted']) {
+    dropFieldUnless(out, flag, (b) => typeof b === 'boolean');
+  }
+  if ('detail' in out) {
+    const detail = sanitizeDetail(out.detail);
+    if (detail) out.detail = detail;
+    else delete out.detail;
+  }
+  return out;
+}
+
+function sanitizeHistory(v) {
+  if (!isObject(v)) return undefined;
+  const attempts = Array.isArray(v.attempts) ? v.attempts.map(sanitizeAttempt).filter(Boolean) : [];
+  return { ...v, attempts };
+}
+
+/**
+ * One in-progress mock exam (usePracticeTest and PracticeTestView read it).
+ * A session either fits as a whole or is dropped: a half-repaired session
+ * would resume a different test from the one the user paused.
+ */
+function sanitizeSession(s, course) {
+  if (s === null) return null;
+  const optionalNum = (v) => v === undefined || v === null || isFiniteNum(v);
+  if (
+    !isObject(s) ||
+    s.courseId !== course ||
+    !Array.isArray(s.entries) ||
+    s.entries.length === 0 ||
+    !s.entries.every(isValidEntry) ||
+    !isFiniteNum(s.timeLimitSec) ||
+    s.timeLimitSec <= 0 ||
+    (s.status !== 'active' && s.status !== 'paused') ||
+    !isObject(s.answers) ||
+    !isNonNegInt(s.currentIndex) ||
+    s.currentIndex >= s.entries.length ||
+    !optionalNum(s.elapsedBeforeSec) ||
+    !optionalNum(s.lastResumedAt) ||
+    !optionalNum(s.lastHeartbeatAt) ||
+    (s.startedAt !== undefined && typeof s.startedAt !== 'string') ||
+    (s.flagged !== undefined && !Array.isArray(s.flagged)) ||
+    (s.eliminated !== undefined && !isObject(s.eliminated))
+  ) {
+    return undefined;
+  }
+  return {
+    ...s,
+    answers: sanitizeAnswers(s.answers),
+    flagged: sanitizeFlaggedIds(s.flagged) || [],
+    eliminated: sanitizeEliminated(s.eliminated) || {},
+  };
+}
+
+function sanitizeSessions(v) {
+  if (!isObject(v)) return undefined;
+  const sessions = fixMap(v.sessions, sanitizeSession) || {};
+  return { ...v, sessions };
+}
+
+/** Allowed values of each accessibility preference (see AccessibilityPanel). */
+const A11Y_CHOICES = {
+  theme: ['light', 'dark', 'hc-light', 'hc-dark'],
+  fontFamily: ['atkinson', 'sans-serif', 'serif', 'comic-sans'],
+  fontSize: ['default', 'large', 'largest'],
+  letterSpacing: ['default', 'increased'],
+  lineHeight: ['default', 'increased'],
+  reduceMotion: ['system', 'reduce', 'no-preference'],
+  underlineLinks: [true, false],
+  keyboardShortcuts: [true, false],
+  quizAutoGrade: [true, false],
+};
+
+/**
+ * Accessibility prefs: a known pref keeps only an allowed value (the provider
+ * fills the gap with its default). Unknown prefs from a newer version stay
+ * when they are plain strings, numbers or booleans.
+ */
+function sanitizeA11y(v) {
+  return filterMap(v, (value, key) =>
+    A11Y_CHOICES[key]
+      ? A11Y_CHOICES[key].includes(value)
+      : ['string', 'number', 'boolean'].includes(typeof value)
+  );
+}
+
+function sanitizePracticePrefs(v) {
+  if (!isObject(v)) return undefined;
+  const out = { ...v };
+  dropFieldUnless(out, 'hideTimer', (b) => typeof b === 'boolean');
+  return out;
+}
+
+const sanitizeCourse = (v) => (isNonEmptyString(v) ? v : undefined);
+
+const KNOWLEDGE_FILTER_CHOICES = {
+  cert: ['all', 'cpacc', 'was'],
+  review: ['all', 'unreviewed', 'reviewed'],
+  bookmark: ['all', 'bookmarked'],
+};
+
+function sanitizeKnowledgeFilters(v) {
+  return filterMap(v, (value, key) =>
+    KNOWLEDGE_FILTER_CHOICES[key]
+      ? KNOWLEDGE_FILTER_CHOICES[key].includes(value)
+      : ['string', 'number', 'boolean'].includes(typeof value)
+  );
+}
+
 /** Merge two `{ [key]: number }` maps, taking the larger value per key. */
 function mergeNumberMap(local = {}, incoming = {}) {
   const out = { ...local };
@@ -190,24 +456,40 @@ function mergeSessions(local, incoming) {
 const takeIncoming = (_local, incoming) => incoming;
 
 /**
- * Registry of every exportable key and its merge strategy. Keys absent here are
- * ignored on import, so older or newer backup files stay forward-compatible.
+ * Registry of every exportable key: the shape check for its value and its merge
+ * strategy. Keys absent here are ignored on import, so older or newer backup
+ * files stay forward-compatible.
  */
 const STRATEGIES = {
-  'pourcast-stats': mergeStats,
-  'pourcast-a11y': takeIncoming,
-  'pourcast-flagged': mergeFlagged,
-  'pourcast-missed': mergeMissed,
-  'pourcast-reviewed-topics': mergeSlugFlags,
-  'pourcast-bookmarks': mergeSlugFlags,
-  'pourcast-practice-history': mergeHistory,
-  'pourcast-practice-session': mergeSessions,
-  'pourcast-practice-prefs': takeIncoming,
-  'pourcast-course': takeIncoming,
-  'pourcast-knowledge-filters': takeIncoming,
+  'pourcast-stats': { sanitize: sanitizeStats, merge: mergeStats },
+  'pourcast-a11y': { sanitize: sanitizeA11y, merge: takeIncoming },
+  'pourcast-flagged': { sanitize: sanitizeFlagged, merge: mergeFlagged },
+  'pourcast-missed': { sanitize: sanitizeMissed, merge: mergeMissed },
+  'pourcast-reviewed-topics': { sanitize: sanitizeSlugFlags, merge: mergeSlugFlags },
+  'pourcast-bookmarks': { sanitize: sanitizeSlugFlags, merge: mergeSlugFlags },
+  'pourcast-practice-history': { sanitize: sanitizeHistory, merge: mergeHistory },
+  'pourcast-practice-session': { sanitize: sanitizeSessions, merge: mergeSessions },
+  'pourcast-practice-prefs': { sanitize: sanitizePracticePrefs, merge: takeIncoming },
+  'pourcast-course': { sanitize: sanitizeCourse, merge: takeIncoming },
+  'pourcast-knowledge-filters': { sanitize: sanitizeKnowledgeFilters, merge: takeIncoming },
 };
 
 export const EXPORT_KEYS = Object.keys(STRATEGIES);
+
+/**
+ * An import failure whose message is written for the user. DataPanel shows it
+ * after "Could not import: ". Any other error gets a generic message instead,
+ * so an engine message such as "x is not iterable" never reaches the user.
+ */
+export class ImportError extends Error {}
+
+/** Name for a downloaded backup file, dated with the device's local date. */
+export function backupFilename(d = new Date()) {
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+  return `pourcast-backup-${stamp}.json`;
+}
 
 function readKey(key) {
   try {
@@ -234,16 +516,16 @@ export function gatherExport() {
   };
 }
 
-/** Parse + validate an uploaded file's text. Throws an Error with a clear message. */
+/** Parse + validate an uploaded file's text. Throws an ImportError with a clear message. */
 export function parseImport(text) {
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error('the file is not valid JSON');
+    throw new ImportError('the file is not valid JSON');
   }
   if (!isObject(parsed) || parsed.type !== ENVELOPE_TYPE || !isObject(parsed.data)) {
-    throw new Error('this is not a POURcast backup file');
+    throw new ImportError('this is not a POURcast backup file');
   }
   return parsed;
 }
@@ -251,24 +533,57 @@ export function parseImport(text) {
 /**
  * Merge an imported envelope into the device's localStorage. Returns the list of
  * keys that were merged (for the success message). Only touches recognized keys.
+ *
+ * All or nothing, in two phases:
+ * 1. Check, merge and serialize every key without writing. A throw here
+ *    leaves storage untouched.
+ * 2. Write the results. localStorage has no transactions, so if a write
+ *    throws (storage full, storage blocked) the keys already written are put
+ *    back to their earlier raw strings, or removed if they did not exist.
+ *
+ * Throws an ImportError on failure.
  */
 export function mergeImport(envelope) {
-  const merged = [];
-  for (const [key, incoming] of Object.entries(envelope.data)) {
-    const strategy = STRATEGIES[key];
-    if (!strategy) continue;
-    const local = readKey(key);
-    const result = strategy(local, incoming);
-    // A strategy can return undefined for a malformed value with no local copy;
-    // JSON.stringify(undefined) is undefined, which would store the literal
-    // string "undefined" and corrupt the key. Skip it instead.
-    if (result === undefined) continue;
-    try {
-      window.localStorage.setItem(key, JSON.stringify(result));
-      merged.push(key);
-    } catch {
-      // Storage full or unavailable — skip this key, keep going.
+  const writes = [];
+  try {
+    for (const [key, raw] of Object.entries(envelope.data)) {
+      // Own keys only: "constructor" or "__proto__" in a file must not reach
+      // Object.prototype members.
+      if (!Object.hasOwn(STRATEGIES, key)) continue;
+      const { sanitize, merge } = STRATEGIES[key];
+      const incoming = sanitize(raw);
+      if (incoming === undefined) continue;
+      const result = merge(sanitize(readKey(key)), incoming);
+      // JSON.stringify(undefined) is undefined, which would store the literal
+      // string "undefined" and corrupt the key. Skip it instead.
+      if (result === undefined) continue;
+      writes.push([key, JSON.stringify(result)]);
     }
+  } catch {
+    throw new ImportError('this file has data that POURcast cannot read. Your data was not changed');
   }
-  return merged;
+
+  const previous = [];
+  try {
+    for (const [key, value] of writes) {
+      previous.push([key, window.localStorage.getItem(key)]);
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    let restored = true;
+    for (const [key, old] of previous.reverse()) {
+      try {
+        if (old === null) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, old);
+      } catch {
+        restored = false;
+      }
+    }
+    throw new ImportError(
+      restored
+        ? 'this browser could not save the data. Your data was not changed'
+        : 'this browser could not save the data, and some of your data may have changed. Reload the page'
+    );
+  }
+  return writes.map(([key]) => key);
 }
