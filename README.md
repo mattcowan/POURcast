@@ -6,7 +6,7 @@ A study app for IAAP accessibility certifications, built with accessibility at i
 
 POURcast helps you prepare for the **CPACC** (Certified Professional in Accessibility Core Competencies) and **WAS** (Web Accessibility Specialist) certification exams through:
 
-- **Practice quizzes** — 300 questions across 5 domains (3 CPACC, 2 WAS), with detailed feedback explaining why each answer is right or wrong. Pick an answer, then select **Check answer**; an accessibility setting can grade on the first selection instead
+- **Practice quizzes** — 571 questions across 6 domains (3 CPACC, 3 WAS), with detailed feedback explaining why each answer is right or wrong. Pick an answer, then select **Check answer**; an accessibility setting can grade on the first selection instead
 - **Missed questions bank** — Questions you get wrong are saved to a persistent review bank; get them right and they're automatically removed
 - **The Study Shelf** — A knowledge base of 65 reference topics covering disability models, WCAG, universal design, legal frameworks, ARIA, and more
 - **Progress tracking** — XP, study streaks, and score history per domain stored locally

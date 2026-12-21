@@ -1,5 +1,6 @@
 /**
- * Resolves full question objects from an array of question IDs across all domains.
+ * Resolves full question objects from an array of question IDs across the
+ * given (loaded) domains.
  */
 export function getQuestionsByIds(ids, domains) {
   const idSet = new Set(ids);

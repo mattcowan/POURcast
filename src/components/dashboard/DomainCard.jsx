@@ -39,8 +39,11 @@ export default function DomainCard({ domain, domainStats }) {
       }}
     >
       <div className="flex items-center gap-3">
-        <div className={`w-10 h-10 rounded-xl ${domain.color} flex items-center justify-center`}>
-          <Icon size={20} className="text-white" aria-hidden="true" />
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center"
+          style={{ backgroundColor: domain.color }}
+        >
+          <Icon size={20} style={{ color: 'var(--domain-tile-icon)' }} aria-hidden="true" />
         </div>
         <div className="flex-1">
           <h3 className="font-bold transition-colors" style={{ color: 'var(--text-primary)' }}>

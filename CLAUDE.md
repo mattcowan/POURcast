@@ -43,13 +43,13 @@ KnowledgeHome and TopicPage are lazy-loaded via `React.lazy()`.
 
 ### Theming & CSS
 
-All colors use CSS custom properties (`var(--text-primary)`, `var(--bg-surface)`, etc.) — never hardcoded Tailwind color classes. Four themes defined in `index.css`: light (warm ivory `#fffff0`), dark, hc-light, hc-dark. Components use inline `style={{}}` with these variables.
+All colors use CSS custom properties (`var(--text-primary)`, `var(--bg-surface)`, etc.) — never hardcoded Tailwind color classes. Four themes defined in `index.css`: light (warm ivory `#fffff0`), dark, hc-light, hc-dark. Components use inline `style={{}}` with these variables. Dashboard domain tiles use `--domain-tile-<domainId>` and `--domain-tile-icon`.
 
 Additional CSS-driven accessibility axes: font-family (4 options, Atkinson Hyperlegible default), font-size, letter-spacing, line-height, underline-links, reduce-motion — all via `data-*` attribute selectors.
 
 ### Data Layer
 
-**Questions** (`src/data/questions/`): 5 domain files (3 CPACC, 2 WAS). Each exports a domain object with `id`, `courseId`, `questions[]`. Questions have `explanation`, `wrongExplanations` (keyed by wrong option index), `topicLinks` (slugs into knowledge base), `difficulty`, `tags`.
+**Questions** (`src/data/questions/`): 6 domain files (3 CPACC, 3 WAS). Each exports a domain object with `id`, `courseId`, `questions[]`; the other fields (title, description, icon, tile color) come from `domainMeta.js`, which is the only part in the main bundle. The banks load on demand through `loadBanks.js`: a route that needs questions wraps its page in `BankGate` (loading state announced via `useAnnounce`; the page mounts only once its banks are there, so its mount-time focus and guards run against complete data). The active course's banks preload when the browser is idle. Never import a bank file statically. Questions have `explanation`, `wrongExplanations` (keyed by wrong option index), `topicLinks` (slugs into knowledge base), `difficulty`, `tags`.
 
 **Knowledge base** (`src/data/knowledgeBase/index.js`): ~65 topics with `applicableTo` tags (`['cpacc']`, `['was']`, or both). Content is structured data arrays (paragraph/heading/list/callout types) — never raw HTML. Topics are linked from quiz feedback via `topicLinks`.
 
