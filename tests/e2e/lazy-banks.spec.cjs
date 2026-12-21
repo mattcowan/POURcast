@@ -5,10 +5,12 @@
  * checks slow the bank requests down so the loading state is always seen,
  * and pin what must not change: the loading state is announced, focus lands
  * on the page heading (not the loading text) once the bank arrives, the
- * routes that rebuild state from storage work after a reload, and the
- * dashboard preloads only the active course's banks.
+ * routes that rebuild state from storage work after a reload, the
+ * dashboard preloads only the active course's banks, and a bank that cannot
+ * load shows an error state with a Reload button.
  */
 const { test, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
 
 const BANK_CHUNK = /\/assets\/(cpacc|was)-domain\d-[^/]+\.js$/;
 
@@ -70,6 +72,32 @@ test('slow bank: the flagged page focuses its heading once the questions arrive'
   await expect(heading).toBeFocused({ timeout: 10000 });
   await expect(page.locator('main ul > li')).toHaveCount(2);
   await page.evaluate(() => localStorage.removeItem('pourcast-flagged'));
+});
+
+test('a bank that cannot load shows the error state, and Reload recovers', async ({ page }) => {
+  await recordLiveRegion(page);
+  await page.route(BANK_CHUNK, (route) => route.abort());
+  await page.goto('#/');
+  await page.getByRole('link', { name: /Disabilities, Barriers/ }).click();
+  const heading = page.getByRole('heading', { level: 1, name: 'The questions could not load' });
+  await expect(heading).toBeFocused({ timeout: 10000 });
+  await expect.poll(() => page.evaluate(() => window.__live)).toContain('The questions could not load.');
+  await page.unroute(BANK_CHUNK);
+  await page.getByRole('button', { name: 'Reload page' }).click();
+  await expect(page.locator('main').getByText('Question 1 of 10')).toBeVisible({ timeout: 10000 });
+});
+
+test('the bank error state passes axe in all four themes', async ({ page }) => {
+  await page.route(BANK_CHUNK, (route) => route.abort());
+  await page.goto('#/');
+  for (const theme of ['light', 'dark', 'hc-light', 'hc-dark']) {
+    await page.evaluate((t) => localStorage.setItem('pourcast-a11y', JSON.stringify({ theme: t })), theme);
+    await page.goto('#/quiz/domain1');
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'The questions could not load' })).toBeVisible({ timeout: 10000 });
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+    expect(violations.map((v) => `${theme}: ${v.id}`)).toEqual([]);
+  }
 });
 
 test('a reload on the missed-questions review rebuilds the review', async ({ page }) => {
