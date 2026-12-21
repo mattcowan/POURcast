@@ -282,6 +282,29 @@ test('HTML in a flag note or the theme preference stays text', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('preferences with no valid value leave the saved preferences unchanged', async ({ page }) => {
+  await freshDashboard(page);
+  const saved = {
+    'pourcast-a11y': JSON.stringify({ theme: 'dark', fontSize: 'large' }),
+    'pourcast-knowledge-filters': JSON.stringify({ cert: 'was', review: 'all', bookmark: 'all' }),
+    'pourcast-practice-prefs': JSON.stringify({ hideTimer: true }),
+  };
+  await page.evaluate((s) => {
+    for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
+  }, saved);
+  await page.reload();
+  await importBackup(page, {
+    'pourcast-a11y': { theme: 'neon' },
+    'pourcast-knowledge-filters': { cert: 'everything' },
+    'pourcast-practice-prefs': { hideTimer: 'yes' },
+    // One valid key, so the import succeeds and the page reloads.
+    'pourcast-course': 'was',
+  });
+  const after = await snapshotStorage(page);
+  for (const [k, v] of Object.entries(saved)) expect(after[k]).toBe(v);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
 test.describe('recovery screen', () => {
   // Data the app itself would never write, seeded straight into storage (not
   // through import), so the page throws while rendering.

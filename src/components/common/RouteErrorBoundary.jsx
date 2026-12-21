@@ -177,9 +177,10 @@ function RecoveryScreen() {
     }
     announce('Data reset. Reloading.');
     // Hooks above this boundary (App's stats, missed and flagged banks) still
-    // hold the damaged value in memory. They write to storage only when their
-    // value changes, and nothing changes before this reload, so the removal
-    // sticks and every hook starts again from its default.
+    // hold the damaged value in memory, and useLocalStorage can write that
+    // value back. The reload runs in this same handler, right after the
+    // removals, so no render or effect runs in between and the removal sticks.
+    // Do not put an await or a timer before it.
     window.location.reload();
   }
 

@@ -62,6 +62,15 @@ function filterMap(v, keep) {
   return out;
 }
 
+/**
+ * undefined when `obj` is missing or has no entries. A preference key whose
+ * imported value kept nothing valid is then skipped, instead of writing `{}`
+ * over the device's saved preferences and reporting the key as merged.
+ */
+function nonEmptyOrUndefined(obj) {
+  return obj && Object.keys(obj).length > 0 ? obj : undefined;
+}
+
 /** Map each value through `fix` and drop the ones it returns undefined for. */
 function fixMap(v, fix) {
   if (!isObject(v)) return undefined;
@@ -258,13 +267,16 @@ const A11Y_CHOICES = {
 /**
  * Accessibility prefs: a known pref keeps only an allowed value (the provider
  * fills the gap with its default). Unknown prefs from a newer version stay
- * when they are plain strings, numbers or booleans.
+ * when they are plain strings, numbers or booleans. undefined when no pref
+ * is left, so the saved prefs stay as they are.
  */
 function sanitizeA11y(v) {
-  return filterMap(v, (value, key) =>
-    A11Y_CHOICES[key]
-      ? A11Y_CHOICES[key].includes(value)
-      : ['string', 'number', 'boolean'].includes(typeof value)
+  return nonEmptyOrUndefined(
+    filterMap(v, (value, key) =>
+      A11Y_CHOICES[key]
+        ? A11Y_CHOICES[key].includes(value)
+        : ['string', 'number', 'boolean'].includes(typeof value)
+    )
   );
 }
 
@@ -272,7 +284,7 @@ function sanitizePracticePrefs(v) {
   if (!isObject(v)) return undefined;
   const out = { ...v };
   dropFieldUnless(out, 'hideTimer', (b) => typeof b === 'boolean');
-  return out;
+  return nonEmptyOrUndefined(out);
 }
 
 const sanitizeCourse = (v) => (isNonEmptyString(v) ? v : undefined);
@@ -284,10 +296,12 @@ const KNOWLEDGE_FILTER_CHOICES = {
 };
 
 function sanitizeKnowledgeFilters(v) {
-  return filterMap(v, (value, key) =>
-    KNOWLEDGE_FILTER_CHOICES[key]
-      ? KNOWLEDGE_FILTER_CHOICES[key].includes(value)
-      : ['string', 'number', 'boolean'].includes(typeof value)
+  return nonEmptyOrUndefined(
+    filterMap(v, (value, key) =>
+      KNOWLEDGE_FILTER_CHOICES[key]
+        ? KNOWLEDGE_FILTER_CHOICES[key].includes(value)
+        : ['string', 'number', 'boolean'].includes(typeof value)
+    )
   );
 }
 
