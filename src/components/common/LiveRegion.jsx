@@ -1,6 +1,5 @@
-import { createContext, useState, useCallback } from 'react';
-
-export const AnnounceContext = createContext(null);
+import { useState, useCallback } from 'react';
+import { AnnounceContext } from '../../hooks/useAnnounce';
 
 export default function LiveRegion({ children }) {
   const [message, setMessage] = useState('');

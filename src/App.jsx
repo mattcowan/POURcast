@@ -4,7 +4,7 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import { useQuiz } from './hooks/useQuiz';
 import { useMissedBank } from './hooks/useMissedBank';
 import { useFlaggedBank } from './hooks/useFlaggedBank';
-import { AccessibilityProvider } from './hooks/useAccessibility.jsx';
+import AccessibilityProvider from './components/common/AccessibilityProvider';
 import AppShell from './components/layout/AppShell';
 import Dashboard from './components/dashboard/Dashboard';
 import QuizView from './components/quiz/QuizView';

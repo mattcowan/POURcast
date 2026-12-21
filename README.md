@@ -49,6 +49,8 @@ npm run test:sr   # NVDA screen-reader journeys (headed Firefox; takes the keybo
 
 Both commands start the preview server if it is not running. Run `npm run build` first. The NVDA journeys need a one-time setup: `npx @guidepup/setup setup --ci`, `npx @guidepup/setup install nvda`, `npx playwright install firefox`.
 
+GitHub Actions runs `npm run lint`, `npm run build` and `npm run test:qa` on each pull request and on each push to `main` (`.github/workflows/ci.yml`). `npm run test:sr` does not run in CI, because it needs NVDA on a Windows desktop.
+
 ## Production Build
 
 ```bash

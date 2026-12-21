@@ -18,6 +18,8 @@ npm run test:sr    # NVDA screen-reader journeys (tests/e2e-sr) in headed Firefo
 
 Both start `vite preview` on port 4173 if nothing is listening. Run `npm run build` first. No unit-test framework is configured.
 
+CI (`.github/workflows/ci.yml`, GitHub Actions on every pull request and push to `main`) runs `npm ci`, `npm run lint`, `npm run build` and `npm run test:qa` on Ubuntu with Node 24, so `npm run lint` must stay at zero errors. `test:sr` is local only. Actions are pinned to full commit SHAs with the tag in a trailing comment; Dependabot (`.github/dependabot.yml`) bumps them monthly.
+
 ## Architecture
 
 **POURcast** is a client-side-only React 19 study app for IAAP accessibility certifications (CPACC and WAS). No backend — all data ships as JS modules, persisted via localStorage.
@@ -39,7 +41,7 @@ KnowledgeHome and TopicPage are lazy-loaded via `React.lazy()`.
 
 - **Quiz state**: `useQuiz` hook — manages question pool, scoring, feedback, missed questions. Lives in App.jsx, passed down as props.
 - **User stats**: `useLocalStorage('pourcast-stats')` — XP, streak, domain score history. Tracks completion per `courseId` (cpacc/was).
-- **Accessibility prefs**: `AccessibilityProvider` context via `useAccessibility` — theme, font, spacing, motion preferences stored in `localStorage('pourcast-a11y')`. Applied as `data-*` attributes on `<html>` which CSS selectors target.
+- **Accessibility prefs**: `AccessibilityProvider` (`src/components/common/AccessibilityProvider.jsx`) provides the context that `useAccessibility` (`src/hooks/useAccessibility.js`) reads — theme, font, spacing, motion preferences stored in `localStorage('pourcast-a11y')`. Applied as `data-*` attributes on `<html>` which CSS selectors target.
 
 ### Theming & CSS
 
@@ -74,3 +76,4 @@ This app studies accessibility, so it must be accessible itself:
 - Icons from `lucide-react` with `aria-hidden="true"`.
 - All interactive surfaces need visible hover AND focus states using CSS variables.
 - CSP in index.html — no `'unsafe-inline'` for scripts.
+- A `.jsx` component file exports only components (`react-refresh/only-export-components`, so Vite fast refresh keeps working). A context and its hook live together in `src/hooks/` (`useAnnounce.js`, `useAccessibility.js`, `useHasNavigated.js`); the component that provides it imports the context from there.

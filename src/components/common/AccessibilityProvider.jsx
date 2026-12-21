@@ -1,26 +1,8 @@
-import { createContext, useContext, useEffect, useMemo } from 'react';
-import { useLocalStorage } from './useLocalStorage';
+import { useEffect, useMemo } from 'react';
+import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { ACCESSIBILITY_DEFAULTS as DEFAULTS, AccessibilityContext } from '../../hooks/useAccessibility';
 
-const DEFAULTS = {
-  theme: 'light',           // light | dark | hc-light | hc-dark
-  fontFamily: 'atkinson',   // atkinson | sans-serif | serif | comic-sans
-  fontSize: 'default',      // default | large | largest
-  letterSpacing: 'default', // default | increased
-  lineHeight: 'default',    // default | increased
-  underlineLinks: false,
-  reduceMotion: 'system',   // system | reduce | no-preference
-  keyboardShortcuts: false, // single-key quiz shortcuts are opt-in (WCAG 2.1.4)
-  quizAutoGrade: false,     // false: pick then "Check answer"; true: grade on first selection
-};
-
-const AccessibilityContext = createContext({
-  prefs: DEFAULTS,
-  setPrefs: () => {},
-  updatePref: () => {},
-  resetPrefs: () => {},
-});
-
-export function AccessibilityProvider({ children }) {
+export default function AccessibilityProvider({ children }) {
   const [prefs, setPrefs] = useLocalStorage('pourcast-a11y', DEFAULTS);
 
   // Merge with defaults in case new keys are added in future versions
@@ -63,8 +45,4 @@ export function AccessibilityProvider({ children }) {
       {children}
     </AccessibilityContext.Provider>
   );
-}
-
-export function useAccessibility() {
-  return useContext(AccessibilityContext);
 }
