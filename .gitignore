@@ -1,6 +1,5 @@
 node_modules/
 dist/
-src/assets/fonts/
 .env
 .env.local
 *.log
