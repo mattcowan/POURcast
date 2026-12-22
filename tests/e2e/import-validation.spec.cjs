@@ -9,6 +9,7 @@
  */
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const { waitForTransitions } = require('./settle.cjs');
 
 const THEMES = ['light', 'dark', 'hc-light', 'hc-dark'];
 const RECOVERY_HEADING = 'This page cannot be shown';
@@ -398,6 +399,7 @@ test.describe('recovery screen', () => {
       await expect(page.getByRole('heading', { level: 1, name: RECOVERY_HEADING })).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const scan = async (label) => {
+        await waitForTransitions(page);
         const run = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
           .analyze();
@@ -447,6 +449,7 @@ test.describe('a route chunk that cannot load', () => {
       await page.goto('#/learn');
       await expect(page.getByRole('heading', { level: 1, name: LOAD_HEADING })).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await waitForTransitions(page);
       const run = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
         .analyze();

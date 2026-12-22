@@ -11,6 +11,7 @@
  */
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const { waitForTransitions } = require('./settle.cjs');
 
 const BANK_CHUNK = /\/assets\/(cpacc|was)-domain\d-[^/]+\.js$/;
 
@@ -95,6 +96,8 @@ test('the bank error state passes axe in all four themes', async ({ page }) => {
     await page.goto('#/quiz/domain1');
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'The questions could not load' })).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await waitForTransitions(page);
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
     expect(violations.map((v) => `${theme}: ${v.id}`)).toEqual([]);
   }
