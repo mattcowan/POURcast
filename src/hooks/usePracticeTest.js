@@ -90,13 +90,34 @@ export function usePracticeTest(allDomains, domainsByCourse, activeCourseId, onC
     });
   }, [setRawSessions]);
 
-  /** Grade a session, record the attempt, clear the session. Returns attemptId or null. */
+  /**
+   * Grade a session, record the attempt, clear the session. Returns attemptId or null.
+   *
+   * The same exam can be open in two tabs, and a tab that has not yet had the
+   * other tab's storage event still shows it as running. Only the tab that
+   * clears the stored session records the attempt and awards XP; if storage
+   * shows another tab already finished (or replaced) the session, this is a
+   * no-op. useLocalStorage runs the updater synchronously against the value in
+   * storage, so `claimed` is settled when the call returns. (Two tabs that
+   * finish within the same few milliseconds can still both claim: browsers
+   * give localStorage no cross-tab lock.)
+   *
+   * The claim clears the session before grading. If grading throws, or the
+   * history write fails (storage full), the session is gone and no attempt is
+   * recorded. That is the cost of recording each attempt only once; the old
+   * order cleared the session last and could record it twice.
+   */
   const finalizeAttempt = useCallback((session, { auto = false } = {}) => {
-    const { questions } = resolveEntries(session.entries, allDomains);
-    if (questions.length === 0) {
-      updateSession(session.courseId, () => null);
+    let claimed = false;
+    updateSession(session.courseId, (current) => {
+      if (!current || current.id !== session.id) return current;
+      claimed = true;
       return null;
-    }
+    });
+    if (!claimed) return null;
+
+    const { questions } = resolveEntries(session.entries, allDomains);
+    if (questions.length === 0) return null;
     const result = gradeSession(session, questions);
     const now = Date.now();
     const attempt = {
@@ -132,7 +153,6 @@ export function usePracticeTest(allDomains, domainsByCourse, activeCourseId, onC
       });
       return { version: 1, attempts: capped };
     });
-    updateSession(session.courseId, () => null);
     onCompleteRef.current?.(session.courseId, result.score);
     return attempt.id;
   }, [allDomains, setRawHistory, updateSession]);
