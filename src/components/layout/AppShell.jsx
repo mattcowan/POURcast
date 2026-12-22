@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import Header from './Header';
 import LiveRegion from '../common/LiveRegion';
+import RouteErrorBoundary from '../common/RouteErrorBoundary';
 import { HasNavigatedContext } from '../../hooks/useHasNavigated';
 
 /**
@@ -31,6 +32,7 @@ function useNavigatedTracker() {
 
 export default function AppShell({ stats, children }) {
   const hasNavigated = useNavigatedTracker();
+  const location = useLocation();
 
   return (
     <HasNavigatedContext.Provider value={hasNavigated}>
@@ -51,7 +53,7 @@ export default function AppShell({ stats, children }) {
         </a>
         <Header stats={stats} />
         <main id="main-content" className="flex-1" tabIndex={-1}>
-          {children}
+          <RouteErrorBoundary resetKey={location.key}>{children}</RouteErrorBoundary>
         </main>
         <footer
           className="border-t py-4 text-center text-base"

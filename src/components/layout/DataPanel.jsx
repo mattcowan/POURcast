@@ -3,15 +3,13 @@ import { DatabaseBackup, Download, Upload } from 'lucide-react';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { usePopover } from '../../hooks/usePopover';
 import { downloadJson } from '../../utils/exportCsv';
-import { gatherExport, parseImport, mergeImport } from '../../utils/dataTransfer';
-
-function backupFilename() {
-  const d = new Date();
-  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`;
-  return `pourcast-backup-${stamp}.json`;
-}
+import {
+  gatherExport,
+  parseImport,
+  mergeImport,
+  backupFilename,
+  ImportError,
+} from '../../utils/dataTransfer';
 
 export default function DataPanel() {
   const { isOpen, setIsOpen, containerRef, triggerRef, panelRef } = usePopover();
@@ -34,7 +32,8 @@ export default function DataPanel() {
         const envelope = parseImport(String(reader.result));
         const merged = mergeImport(envelope);
         if (merged.length === 0) {
-          // Valid backup but nothing applied (no recognized keys, or writes failed).
+          // Valid backup but nothing applied (no recognized keys, or no value
+          // in them had a usable shape). A failed write throws instead.
           announce('Nothing was imported: no usable data in this file.', 'assertive');
           return;
         }
@@ -42,7 +41,10 @@ export default function DataPanel() {
         // Hooks read storage once at mount; reload so everything reflects the merge.
         window.location.reload();
       } catch (err) {
-        announce(`Could not import: ${err.message}.`, 'assertive');
+        // Only ImportError messages are written for users; anything else is an
+        // engine message ("x is not iterable") and stays out of the UI.
+        const reason = err instanceof ImportError ? err.message : 'something went wrong';
+        announce(`Could not import: ${reason}.`, 'assertive');
       }
     };
     reader.onerror = () => {
