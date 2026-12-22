@@ -31,7 +31,10 @@ export default function QuizView({ quiz, domains, onUpdateStats, missedBank, fla
     const isStaleCompletion = isInitialMount.current && quizIsComplete;
     if (domain && (!quizDomainId || quizDomainId !== domainId || isStaleCompletion)) {
       hasHandledCompletion.current = true; // block stale completion effect
-      quizStartQuiz(domain);
+      // A missed-questions review reaches this point when its route was
+      // entered without a started review (a reload, or a dashboard click
+      // before the banks loaded): keep it in review mode.
+      quizStartQuiz(domain, null, Boolean(domain.isReviewDomain));
     }
     isInitialMount.current = false;
   }, [domainId, domains, quizDomainId, quizIsComplete, quizStartQuiz]);

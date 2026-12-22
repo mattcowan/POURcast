@@ -1,10 +1,8 @@
+import { DOMAIN_META_BY_ID } from './domainMeta';
+
+// Loaded on demand (see loadBanks.js); the metadata lives in domainMeta.js.
 export const domain3 = {
-  id: 'domain3',
-  courseId: 'cpacc',
-  title: 'Standards, Laws & Management Strategies',
-  iconName: 'scale',
-  color: 'bg-emerald-600',
-  description: 'Legal frameworks, ICT standards, organizational strategies, and procurement.',
+  ...DOMAIN_META_BY_ID.domain3,
   questions: [
     // =============================================
     // International Instruments (Questions 301-310)

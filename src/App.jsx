@@ -1,22 +1,27 @@
-import { useCallback, lazy, Suspense } from 'react';
-import { HashRouter, Routes, Route } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useQuiz } from './hooks/useQuiz';
 import { useMissedBank } from './hooks/useMissedBank';
 import { useFlaggedBank } from './hooks/useFlaggedBank';
 import AccessibilityProvider from './components/common/AccessibilityProvider';
 import AppShell from './components/layout/AppShell';
+import BankGate from './components/common/BankGate';
 import Dashboard from './components/dashboard/Dashboard';
 import QuizView from './components/quiz/QuizView';
 import SuccessScreen from './components/success/SuccessScreen';
 
-import { domain1 } from './data/questions/cpacc-domain1';
-import { domain2 } from './data/questions/cpacc-domain2';
-import { domain3 } from './data/questions/cpacc-domain3';
-import { wasDomain1 } from './data/questions/was-domain1';
-import { wasDomain2 } from './data/questions/was-domain2';
-import { wasDomain3 } from './data/questions/was-domain3';
-import { getQuestionsByIds } from './utils/getQuestionsByIds';
+// Only the domain metadata ships in the main bundle. The question banks load
+// on demand: each route that needs questions wraps its page in BankGate.
+import {
+  DOMAIN_META,
+  DOMAIN_META_BY_COURSE,
+  ALL_DOMAIN_IDS,
+  getCourseDomainIds,
+  isDomainId,
+} from './data/questions/domainMeta';
+import { getLoadedCourse, preloadCourse } from './data/questions/loadBanks';
+import { buildReviewDomain } from './utils/reviewDomain';
 import { getLocalDateString, getYesterdayDateString } from './utils/localDate';
 import { markChunkLoadError } from './utils/chunkLoad';
 
@@ -28,14 +33,100 @@ const FlaggedQuestionsPage = lazy(() => markChunkLoadError(import('./components/
 const ActivityPage = lazy(() => markChunkLoadError(import('./components/activity/ActivityPage')));
 const PracticeLayout = lazy(() => markChunkLoadError(import('./components/practice/PracticeLayout')));
 
-const CPACC_DOMAINS = [domain1, domain2, domain3];
-const WAS_DOMAINS = [wasDomain1, wasDomain2, wasDomain3];
-const ALL_DOMAINS = [...CPACC_DOMAINS, ...WAS_DOMAINS];
+const REVIEW_ROUTE_ID = /^review-(cpacc|was)$/;
 
-const DOMAINS_BY_COURSE = {
-  cpacc: CPACC_DOMAINS,
-  was: WAS_DOMAINS,
-};
+/** The course stored by the dashboard's course tabs (same key and format as useLocalStorage). */
+function readStoredCourse() {
+  try {
+    return JSON.parse(window.localStorage.getItem('pourcast-course')) || 'cpacc';
+  } catch {
+    return 'cpacc';
+  }
+}
+
+/**
+ * /quiz/:domainId — a domain quiz needs that domain's bank; a missed-questions
+ * review (`review-<course>`) needs the course's banks, to rebuild the review
+ * when the quiz was not started from the dashboard (a reload on the route).
+ * An unknown id loads nothing and QuizView shows its own loading text, as
+ * before.
+ */
+function QuizRoute({ quiz, missedBank, ...quizViewProps }) {
+  const { domainId } = useParams();
+  const reviewCourse = REVIEW_ROUTE_ID.exec(domainId)?.[1];
+  let domainIds = [];
+  if (reviewCourse) domainIds = getCourseDomainIds(reviewCourse);
+  else if (isDomainId(domainId)) domainIds = [domainId];
+
+  return (
+    <BankGate domainIds={domainIds}>
+      {(domains) =>
+        reviewCourse ? (
+          <ReviewQuiz
+            key={domainId}
+            courseId={reviewCourse}
+            courseDomains={domains}
+            quiz={quiz}
+            missedBank={missedBank}
+            {...quizViewProps}
+          />
+        ) : (
+          <QuizView quiz={quiz} domains={domains} missedBank={missedBank} {...quizViewProps} />
+        )
+      }
+    </BankGate>
+  );
+}
+
+/**
+ * The review quiz route once the course's banks are loaded. What to do is
+ * decided once, at mount, from the state the route was entered with: the
+ * missed bank changes when the review finishes, and the retry buttons on
+ * the results page start a quiz before they navigate here, so reacting to
+ * later changes would restart or redirect a running quiz.
+ */
+function ReviewQuiz({ courseId, courseDomains, quiz, missedBank, ...quizViewProps }) {
+  const [entry] = useState(() => {
+    const reviewDomain = buildReviewDomain(courseId, missedBank.getMissedIds(courseId), courseDomains);
+    // Same test QuizView uses to decide whether to (re)start the quiz.
+    const needsStart = quiz.domain?.id !== reviewDomain.id || quiz.isComplete;
+    return { domains: [reviewDomain], nothingToReview: needsStart && reviewDomain.questions.length === 0 };
+  });
+
+  if (entry.nothingToReview) return <Navigate to="/" replace />;
+  return <QuizView quiz={quiz} domains={entry.domains} missedBank={missedBank} {...quizViewProps} />;
+}
+
+/** /flagged/:courseId needs the course's banks to show the flagged questions. */
+function FlaggedRoute(props) {
+  const { courseId } = useParams();
+  return (
+    <BankGate domainIds={getCourseDomainIds(courseId)}>
+      {(domains) => <FlaggedQuestionsPage {...props} domains={domains} />}
+    </BankGate>
+  );
+}
+
+/**
+ * /practice/* needs every bank: usePracticeTest resolves and grades saved
+ * sessions of both courses when it mounts (crash recovery), so it must not
+ * mount before the questions are there.
+ */
+function PracticeRoute(props) {
+  return (
+    <BankGate domainIds={ALL_DOMAIN_IDS}>
+      {(domains) => <PracticeWithBanks {...props} allDomains={domains} />}
+    </BankGate>
+  );
+}
+
+function PracticeWithBanks({ allDomains, ...props }) {
+  const domainsByCourse = useMemo(() => ({
+    cpacc: allDomains.filter((d) => d.courseId === 'cpacc'),
+    was: allDomains.filter((d) => d.courseId === 'was'),
+  }), [allDomains]);
+  return <PracticeLayout {...props} allDomains={allDomains} domainsByCourse={domainsByCourse} />;
+}
 
 const INITIAL_STATS = {
   version: 1,
@@ -59,9 +150,9 @@ export default function App() {
         const newHistory = [...domainHistory, percentage].slice(-10);
 
         // Find which course this domain belongs to and track completion within that course
-        const domain = ALL_DOMAINS.find((d) => d.id === domainId);
+        const domain = DOMAIN_META.find((d) => d.id === domainId);
         const courseId = domain?.courseId || 'cpacc';
-        const courseDomains = DOMAINS_BY_COURSE[courseId] || [];
+        const courseDomains = DOMAIN_META_BY_COURSE[courseId] || [];
         const domainIndex = courseDomains.findIndex((d) => d.id === domainId);
         let completedCount = prev.completedDomains?.[courseId] || 0;
         if (percentage >= 60 && domainIndex >= 0 && domainIndex >= completedCount) {
@@ -126,16 +217,25 @@ export default function App() {
     });
   }, [setStats]);
 
+  // Fetch the active course's banks once the browser is idle after the first
+  // paint, so the quiz, flagged and review routes rarely show a loading state.
+  useEffect(() => {
+    preloadCourse(readStoredCourse());
+  }, []);
+
   const startReview = useCallback((courseId) => {
     const missedIds = missedBank.getMissedIds(courseId);
-    const questions = getQuestionsByIds(missedIds, ALL_DOMAINS);
-    if (questions.length === 0) return false;
-    const reviewDomain = {
-      id: `review-${courseId}`,
-      courseId,
-      title: 'Missed Questions Review',
-      questions,
-    };
+    if (missedIds.length === 0) return false;
+    const courseDomains = getLoadedCourse(courseId);
+    if (!courseDomains) {
+      // Banks still loading: the review route builds and starts the review
+      // when they arrive. Clear the quiz so an earlier review (same route id)
+      // starts fresh instead of resuming.
+      quiz.resetQuiz();
+      return true;
+    }
+    const reviewDomain = buildReviewDomain(courseId, missedIds, courseDomains);
+    if (reviewDomain.questions.length === 0) return false;
     quiz.startQuiz(reviewDomain, null, true);
     return true;
   }, [missedBank, quiz]);
@@ -156,8 +256,8 @@ export default function App() {
               path="/"
               element={
                 <Dashboard
-                  cpaccDomains={CPACC_DOMAINS}
-                  wasDomains={WAS_DOMAINS}
+                  cpaccDomains={DOMAIN_META_BY_COURSE.cpacc}
+                  wasDomains={DOMAIN_META_BY_COURSE.was}
                   stats={stats}
                   missedBank={missedBank}
                   flaggedBank={flaggedBank}
@@ -168,9 +268,8 @@ export default function App() {
             <Route
               path="/quiz/:domainId"
               element={
-                <QuizView
+                <QuizRoute
                   quiz={quiz}
-                  domains={ALL_DOMAINS}
                   onUpdateStats={updateStats}
                   missedBank={missedBank}
                   flaggedBank={flaggedBank}
@@ -184,9 +283,7 @@ export default function App() {
             <Route
               path="/practice/*"
               element={
-                <PracticeLayout
-                  allDomains={ALL_DOMAINS}
-                  domainsByCourse={DOMAINS_BY_COURSE}
+                <PracticeRoute
                   onPracticeComplete={recordPracticeCompletion}
                   flaggedBank={flaggedBank}
                 />
@@ -197,10 +294,7 @@ export default function App() {
             <Route
               path="/flagged/:courseId"
               element={
-                <FlaggedQuestionsPage
-                  flaggedBank={flaggedBank}
-                  domains={ALL_DOMAINS}
-                />
+                <FlaggedRoute flaggedBank={flaggedBank} />
               }
             />
             <Route
@@ -208,7 +302,7 @@ export default function App() {
               element={
                 <ActivityPage
                   stats={stats}
-                  allDomains={ALL_DOMAINS}
+                  allDomains={DOMAIN_META}
                 />
               }
             />

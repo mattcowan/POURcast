@@ -1,10 +1,8 @@
+import { DOMAIN_META_BY_ID } from './domainMeta';
+
+// Loaded on demand (see loadBanks.js); the metadata lives in domainMeta.js.
 export const domain2 = {
-  id: 'domain2',
-  courseId: 'cpacc',
-  title: 'Accessibility & Universal Design',
-  iconName: 'brain',
-  color: 'bg-purple-600',
-  description: 'WCAG principles, universal design, UDL, and accessibility concepts.',
+  ...DOMAIN_META_BY_ID.domain2,
   questions: [
     // ==========================================
     // WCAG Principles - POUR (Questions 201-240)

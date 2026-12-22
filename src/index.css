@@ -158,6 +158,17 @@
   --pill-good-text: #854d0e;
   --pill-practice-bg: #ffedd5;
   --pill-practice-text: #9a3412;
+  /* Dashboard domain icon tiles. The values are Tailwind v4's *-600 colors
+     (blue, purple, emerald, indigo, teal, amber), which the tiles used as
+     bg-* classes before, so the tiles look the same. Every theme repeats
+     them for now; a theme can set its own. */
+  --domain-tile-domain1: oklch(54.6% 0.245 262.881);
+  --domain-tile-domain2: oklch(55.8% 0.288 302.321);
+  --domain-tile-domain3: oklch(59.6% 0.145 163.225);
+  --domain-tile-was-domain1: oklch(51.1% 0.262 276.966);
+  --domain-tile-was-domain2: oklch(60% 0.118 184.704);
+  --domain-tile-was-domain3: oklch(66.6% 0.179 58.318);
+  --domain-tile-icon: #ffffff;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   color-scheme: light;
 }
@@ -201,6 +212,13 @@
   --pill-good-text: #fcd34d;
   --pill-practice-bg: #431407;
   --pill-practice-text: #fdba74;
+  --domain-tile-domain1: oklch(54.6% 0.245 262.881);
+  --domain-tile-domain2: oklch(55.8% 0.288 302.321);
+  --domain-tile-domain3: oklch(59.6% 0.145 163.225);
+  --domain-tile-was-domain1: oklch(51.1% 0.262 276.966);
+  --domain-tile-was-domain2: oklch(60% 0.118 184.704);
+  --domain-tile-was-domain3: oklch(66.6% 0.179 58.318);
+  --domain-tile-icon: #ffffff;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
 }
@@ -244,6 +262,13 @@
   --pill-good-text: #663300;
   --pill-practice-bg: #ffe0cc;
   --pill-practice-text: #662200;
+  --domain-tile-domain1: oklch(54.6% 0.245 262.881);
+  --domain-tile-domain2: oklch(55.8% 0.288 302.321);
+  --domain-tile-domain3: oklch(59.6% 0.145 163.225);
+  --domain-tile-was-domain1: oklch(51.1% 0.262 276.966);
+  --domain-tile-was-domain2: oklch(60% 0.118 184.704);
+  --domain-tile-was-domain3: oklch(66.6% 0.179 58.318);
+  --domain-tile-icon: #ffffff;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   color-scheme: light;
 }
@@ -287,6 +312,13 @@
   --pill-good-text: #ffff66;
   --pill-practice-bg: #331100;
   --pill-practice-text: #ffcc66;
+  --domain-tile-domain1: oklch(54.6% 0.245 262.881);
+  --domain-tile-domain2: oklch(55.8% 0.288 302.321);
+  --domain-tile-domain3: oklch(59.6% 0.145 163.225);
+  --domain-tile-was-domain1: oklch(51.1% 0.262 276.966);
+  --domain-tile-was-domain2: oklch(60% 0.118 184.704);
+  --domain-tile-was-domain3: oklch(66.6% 0.179 58.318);
+  --domain-tile-icon: #ffffff;
   --shadow: 0 1px 3px rgba(255, 255, 255, 0.1);
   color-scheme: dark;
 }

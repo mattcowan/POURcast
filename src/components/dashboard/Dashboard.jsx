@@ -1,5 +1,6 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePageFocus } from '../../hooks/usePageFocus';
+import { preloadCourse } from '../../data/questions/loadBanks';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import DomainCard from './DomainCard';
 import MissedBankCard from './MissedBankCard';
@@ -24,6 +25,12 @@ export default function Dashboard({ cpaccDomains, wasDomains, stats, missedBank,
   const activeCourse = COURSE_INFO[storedCourse] ? storedCourse : 'cpacc';
 
   usePageFocus(headingRef);
+
+  // Switching course tabs fetches that course's banks while the browser is
+  // idle, so its quiz routes rarely show a loading state.
+  useEffect(() => {
+    preloadCourse(activeCourse);
+  }, [activeCourse]);
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">

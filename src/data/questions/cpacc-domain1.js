@@ -1,10 +1,8 @@
+import { DOMAIN_META_BY_ID } from './domainMeta';
+
+// Loaded on demand (see loadBanks.js); the metadata lives in domainMeta.js.
 export const domain1 = {
-  id: 'domain1',
-  courseId: 'cpacc',
-  title: 'Disabilities, Barriers & Assistive Technologies',
-  iconName: 'user',
-  color: 'bg-blue-600',
-  description: 'Models of disability, types of disabilities, barriers, and assistive technologies.',
+  ...DOMAIN_META_BY_ID.domain1,
   questions: [
     // =============================================
     // DISABILITY MODELS (101-120)

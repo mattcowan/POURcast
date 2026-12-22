@@ -1,10 +1,8 @@
+import { DOMAIN_META_BY_ID } from './domainMeta';
+
+// Loaded on demand (see loadBanks.js); the metadata lives in domainMeta.js.
 export const wasDomain3 = {
-  id: 'was-domain3',
-  courseId: 'was',
-  title: 'Remediating Accessibility Issues',
-  iconName: 'wrench',
-  color: 'bg-amber-600',
-  description: 'Prioritizing issues, recommending fixes, procurement, and organizational strategy.',
+  ...DOMAIN_META_BY_ID['was-domain3'],
   questions: [
     // =============================================
     // SEVERITY & PRIORITIZATION (1201-1214)
