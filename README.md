@@ -16,7 +16,7 @@ Questions link directly to Study Shelf topics, so you can drill into concepts yo
 ## Accessibility Features
 
 - 4 color themes: light (off-white), dark, high contrast light, high contrast dark
-- 4 font options: Atkinson Hyperlegible (default), Inter, Lora, Comic Neue — all bundled as web fonts for cross-platform consistency
+- 4 font options: Atkinson Hyperlegible (default), Inter, Lora, Comic Neue — all bundled as web fonts for cross-platform consistency. Each font uses the SIL Open Font License; the license texts are in `public/licenses/` and ship with the site
 - Adjustable font size, letter spacing, and line height
 - Reduce motion control (system default, force reduce, allow)
 - Underline links toggle
